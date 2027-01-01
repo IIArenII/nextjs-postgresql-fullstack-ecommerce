@@ -58,8 +58,13 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The demo is offline. `vercel.json` turns off automatic deployments, so pushing or merging to `main` does not publish anything.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+To bring it back online:
+
+1. Resume the database and apply every file in `migrations/`.
+2. Set the variables from [`.env.example`](.env.example) in Vercel. The app does not run without `JWT_SECRET`, and nobody is an admin without `ADMIN_EMAIL`.
+3. In Supabase Auth, keep "Confirm email" on and "Manual linking" off.
+4. Remove `git.deploymentEnabled` from `vercel.json` and push to `main`.
