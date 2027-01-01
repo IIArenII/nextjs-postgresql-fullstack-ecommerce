@@ -8,7 +8,6 @@ const forgeries = {
 
 for (const [name, { error, ...change }] of Object.entries(forgeries)) {
   test(`Checkout refuses ${name} sent by the browser`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("hasSeenDemoDisclaimer_v2", "true"));
     await loginAsBuyer(page);
     await page.goto("/products");
     await page.locator("text=Details").first().click();

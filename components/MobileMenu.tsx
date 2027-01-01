@@ -47,10 +47,10 @@ export function MobileMenu({
         onClick={() => setOpen(false)}
       />
 
-      {/* Slide-in Drawer */}
+      {/* Slide-in Drawer: invisible while closed, so keyboards and screen readers skip it */}
       <div
-        className={`fixed top-0 right-0 z-[1000] h-dvh w-80 max-w-[85vw] bg-white dark:bg-slate-900 shadow-2xl flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`fixed top-0 right-0 z-[1000] h-dvh w-80 max-w-[85vw] bg-white dark:bg-slate-900 shadow-2xl flex flex-col transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          open ? "visible translate-x-0" : "invisible translate-x-full"
         }`}
       >
         {/* Drawer Header */}

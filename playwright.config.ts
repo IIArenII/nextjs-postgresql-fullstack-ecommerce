@@ -20,6 +20,14 @@ export default defineConfig({
 
   use: {
     baseURL: 'http://localhost:3000',
+    // The demo notice opens after a second and would cover whatever a test clicks
+    storageState: {
+      cookies: [],
+      origins: [{
+        origin: 'http://localhost:3000',
+        localStorage: [{ name: 'hasSeenDemoDisclaimer_v2', value: 'true' }],
+      }],
+    },
     trace: 'on-first-retry',  // Record trace only when retrying
     screenshot: 'only-on-failure',
   },

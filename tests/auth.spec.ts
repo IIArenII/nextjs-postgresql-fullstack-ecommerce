@@ -30,8 +30,11 @@ test("Toggling to register form shows extra fields", async ({ page }) => {
 });
 
 test("Registering shows verification code screen (not a redirect)", async ({ page }) => {
-  // Use a unique random email so this test can run repeatedly
-  const email = `testuser_${Date.now()}@example.com`;
+  // Unique per run. Sign-up accepts only well-known providers, and Gmail allows
+  // no hyphens, so this address passes the check but cannot belong to anyone.
+  const email = `e2e-${Date.now()}@gmail.com`;
+  // Sign-ups are limited per visitor: count each run as a new one
+  await page.setExtraHTTPHeaders({ "x-real-ip": `e2e-${Date.now()}` });
 
   await page.goto("/auth");
   await page.click("text=New here? Create an account");
