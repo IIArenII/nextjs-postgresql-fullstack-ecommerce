@@ -21,6 +21,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+Create the tables from the files in `migrations/`, in order. Run a single one with:
+
+```bash
+node scripts/run_migration.mjs 010_add_rate_limits.sql
+```
+
+Sign-in does not work until migration 010 has been applied.
+
 ## Demo accounts and admin
 
 Visitors share two demo accounts, `satici@example.com` (Seller) and `alici@example.com` (Buyer). Create or refresh them with:

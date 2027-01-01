@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { handleAuth, verifyEmailCode } from "./actions";
@@ -13,20 +13,9 @@ export default function AuthPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [verificationSent, setVerificationSent] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [pendingPassword, setPendingPassword] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const router = useRouter();
-
-  useEffect(() => {
-    // Check if we just came from a verification redirect
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("verified") === "true") {
-        setSuccessMsg("Your email has been successfully verified! You can now log in.");
-        // Clean up the URL
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    }
-  }, []);
 
   async function clientAction(formData: FormData) {
     setError(null);
@@ -38,6 +27,7 @@ export default function AuthPage() {
         if ("requiresVerification" in result && result.requiresVerification) {
           if ('email' in result && typeof result.email === 'string') {
             setPendingEmail(result.email);
+            setPendingPassword(formData.get("password") as string);
           }
            setVerificationSent(true);
           return;
@@ -68,9 +58,10 @@ export default function AuthPage() {
     const code = formData.get("code") as string;
     try {
       if (!pendingEmail) throw new Error("Missing email address.");
-      await verifyEmailCode(pendingEmail, code);
+      await verifyEmailCode(pendingEmail, code, pendingPassword);
       setSuccessMsg("Your email has been successfully verified! You can now log in.");
       setVerificationSent(false);
+      setPendingPassword("");
       setIsLogin(true);
     } catch (e: unknown) {
       if (e instanceof Error && e.message !== "NEXT_REDIRECT") {
@@ -116,15 +107,16 @@ export default function AuthPage() {
         {verificationSent && (
           <div className="mb-6 p-4 bg-blue-50 text-blue-800 text-sm rounded-lg border border-blue-200 dark:bg-blue-900/30 dark:border-blue-800/50 dark:text-blue-200 flex flex-col gap-2">
             <p className="font-semibold text-base">Check your email!</p>
-            <p>We&apos;ve sent a 6-digit verification code to your inbox. Please enter it below.</p>
+            <p>We&apos;ve sent an 8-character verification code to your inbox. Please enter it below.</p>
             
             <form action={handleVerifySubmit} className="flex flex-col gap-3 mt-2">
               <input
                 name="code"
                 type="text"
-                maxLength={6}
-                placeholder="000000"
-                className="border p-3 rounded-lg outline-none text-center text-xl tracking-[0.5em] font-mono focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                maxLength={8}
+                autoComplete="one-time-code"
+                placeholder="XXXXXXXX"
+                className="border p-3 rounded-lg outline-none text-center text-xl tracking-[0.3em] font-mono uppercase placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 required
               />
               <button 
@@ -138,7 +130,7 @@ export default function AuthPage() {
 
             <button 
               type="button" 
-              onClick={() => { setIsLogin(true); setVerificationSent(false); setPendingEmail(null); }}
+              onClick={() => { setIsLogin(true); setVerificationSent(false); setPendingEmail(null); setPendingPassword(""); }}
               className="mt-4 text-center font-medium text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300 transition-colors"
             >
               Cancel and return to Login

@@ -5,14 +5,22 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sendOrderNotificationToSeller } from "@/lib/email";
+import { getFinalPrice } from "@/lib/format";
 
+// Messages the buyer may see; any other error is reported generically
+class CheckoutError extends Error {}
+
+/** `price` is what the bag showed. It is only compared: the order uses the stored price. */
 export async function checkoutCart(items: { id: number; price: number; quantity: number }[]) {
   const session = await getSession();
   if (!session || session.role !== "Buyer") {
     return { success: false, error: "UNAUTHENTICATED" };
   }
 
-  if (items.length === 0) throw new Error("Cart is empty");
+  if (!Array.isArray(items) || items.length === 0) throw new Error("Cart is empty");
+  if (!items.every((i) => Number.isInteger(i?.id) && Number.isInteger(i.quantity) && i.quantity > 0)) {
+    return { success: false, error: "Your bag contains an invalid item." };
+  }
 
   // Fetch buyer info
   const [buyer] = await sql`SELECT name, email FROM users WHERE id = ${session.userId}`;
@@ -26,16 +34,26 @@ export async function checkoutCart(items: { id: number; price: number; quantity:
         const result = await t`
           UPDATE products
           SET stock_num = stock_num - ${item.quantity}
-          WHERE id = ${item.id} AND stock_num >= ${item.quantity}
-          RETURNING id, name, stock_num, seller_id
+          WHERE id = ${item.id} AND stock_num >= ${item.quantity} AND status = 'approved'
+          RETURNING id, name, stock_num, seller_id, price, discount_percent
         `;
 
         if (result.count === 0) {
-          const [p] = await t`SELECT name FROM products WHERE id = ${item.id}`;
-          throw new Error(`NOT_ENOUGH_STOCK:${p?.name || 'Unknown product'}`);
+          const [p] = await t`SELECT name FROM products WHERE id = ${item.id} AND status = 'approved'`;
+          throw new CheckoutError(
+            p
+              ? `Sorry, there isn't enough stock for "${p.name}".`
+              : "A product in your bag is no longer available.",
+          );
         }
 
         const product = result[0];
+        const unitPrice = getFinalPrice(product.price, product.discount_percent);
+        if (unitPrice !== item.price) {
+          throw new CheckoutError(
+            `The price of "${product.name}" has changed. Please remove it from your bag and add it again.`,
+          );
+        }
 
         // 2. Fetch seller email
         const [seller] = await t`SELECT email FROM users WHERE id = ${product.seller_id}`;
@@ -43,7 +61,7 @@ export async function checkoutCart(items: { id: number; price: number; quantity:
         // 3. Create the order record
         await t`
           INSERT INTO orders (buyer_id, product_id, quantity, total_price, status)
-          VALUES (${session.userId}, ${item.id}, ${item.quantity}, ${item.price * item.quantity}, 'Pending')
+          VALUES (${session.userId}, ${item.id}, ${item.quantity}, ${unitPrice * item.quantity}, 'Pending')
         `;
 
         // Queue notification info
@@ -68,22 +86,9 @@ export async function checkoutCart(items: { id: number; price: number; quantity:
     revalidatePath("/seller");
     return { success: true };
   } catch (e: any) {
-    if (e.message.startsWith("NOT_ENOUGH_STOCK:")) {
-      const productName = e.message.split(":")[1];
-      return { success: false, error: `Sorry, there isn't enough stock for "${productName}".` };
-    }
+    if (e instanceof CheckoutError) return { success: false, error: e.message };
     console.error("Checkout error:", e);
     return { success: false, error: "Something went wrong during checkout. Please try again." };
-  }
-}
-
-// Keep createOrder for backward compatibility if needed, but redirects to bag or handles single item
-export async function createOrder(productId: number, price: number, quantity: number = 1) {
-  const result = await checkoutCart([{ id: productId, price, quantity }]);
-  if (result.success) {
-    redirect("/orders");
-  } else {
-    throw new Error(result.error);
   }
 }
 

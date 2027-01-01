@@ -38,6 +38,8 @@ This is a Next.js 16 App Router ecommerce storefront demo using PostgreSQL direc
 
 **Admin and demo accounts** (`lib/admin.ts`, `lib/demo-accounts.mjs`): Only the account whose address equals the server-only `ADMIN_EMAIL` can hold the Admin role; a stored `role = 'Admin'` is not enough on its own. Guard admin pages and actions with `isCurrentUserAdmin()` from `lib/auth.ts`, which re-reads the database. The demo accounts (`satici@example.com`, `alici@example.com`) can never be admin, cannot edit their profile or password, and see no buyer details, because the logins are shared. Never send the admin address to the client; pass a boolean.
 
+**Untrusted input**: Server actions are public endpoints. Checkout takes prices from the database (`getFinalPrice()` in `lib/format.ts`), never from the bag. Every public query on `products` must filter `status = 'approved'`. Sign-in, sign-up and verification are limited by `lib/rate-limit.ts` (table from migration 010). Email verification sets the password, so a stranger who signed up first with an address cannot keep access.
+
 **`AppShell` component** (`components/AppShell.tsx`): Shared layout wrapper used by all pages. Provides the sticky header with nav links, theme toggle, account link, logout button, and a consistent page title/subtitle area.
 
 **Theme**: Dark mode is implemented via a Tailwind `dark:` class strategy. `localStorage` is read in an inline `<script>` in the root layout `<head>` to apply the `dark` class before hydration (avoids flash). `ThemeToggle` toggles the class and persists to `localStorage`.

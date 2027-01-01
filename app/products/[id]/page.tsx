@@ -3,12 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
-import { formatCurrencyUSD } from "@/lib/format";
+import { formatCurrencyUSD, getFinalPrice } from "@/lib/format";
 import { ProductCard } from "@/components/ProductCard";
 import { Tag } from "lucide-react";
 import { ProductPurchaseSection } from "@/components/ProductPurchaseSection";
-import { getSession } from "@/lib/auth";
+import { getSession, isCurrentUserAdmin } from "@/lib/auth";
 import { FavoriteButton } from "@/components/FavoriteButton";
+
+/** Products awaiting review or rejected are visible only to their seller and the admin. */
+async function canSeeUnapproved(sellerId: string | null): Promise<boolean> {
+  const session = await getSession();
+  if (!session) return false;
+  return session.userId === sellerId || (await isCurrentUserAdmin());
+}
 
 export async function generateMetadata({
   params,
@@ -19,15 +26,17 @@ export async function generateMetadata({
   const productId = Number(id);
   if (!Number.isInteger(productId)) return { title: "Product Not Found" };
 
-  const products = await sql<{ name: string; description: string; image_url?: string }[]>`
-    SELECT name, description, image_url
+  const products = await sql<{ name: string; description: string; image_url?: string; status: string; seller_id: string | null }[]>`
+    SELECT name, description, image_url, status, seller_id
     FROM products
     WHERE id = ${productId}
     LIMIT 1
   `;
   const product = products[0];
 
-  if (!product) return { title: "Product Not Found" };
+  if (!product || (product.status !== "approved" && !(await canSeeUnapproved(product.seller_id)))) {
+    return { title: "Product Not Found" };
+  }
 
   const description = product.description.length > 160 
     ? product.description.substring(0, 157) + "..." 
@@ -74,21 +83,21 @@ export default async function ProductDetailPage({
   const session = await getSession();
   const userId = session?.userId ?? '00000000-0000-0000-0000-000000000000';
 
-  const products = await sql<Product[]>`
-    SELECT id, name, description, price, category, stock_num, discount_percent, image_url,
+  const products = await sql<(Product & { status: string; seller_id: string | null })[]>`
+    SELECT id, name, description, price, category, stock_num, discount_percent, image_url, status, seller_id,
       EXISTS(SELECT 1 FROM favorite_products WHERE product_id = products.id AND user_id = ${userId}::uuid) AS is_favorited
     FROM products
     WHERE id = ${productId}
     LIMIT 1
   `;
   const product = products[0];
-  if (!product) notFound();
+  if (!product || (product.status !== "approved" && !(await canSeeUnapproved(product.seller_id)))) notFound();
 
   const related = await sql<Product[]>`
     SELECT id, name, description, price, category, stock_num, discount_percent, image_url,
       EXISTS(SELECT 1 FROM favorite_products WHERE product_id = products.id AND user_id = ${userId}::uuid) AS is_favorited
     FROM products
-    WHERE category = ${product.category} AND id <> ${product.id}
+    WHERE category = ${product.category} AND id <> ${product.id} AND status = 'approved'
     ORDER BY name ASC
     LIMIT 3
   `;
@@ -158,7 +167,7 @@ export default async function ProductDetailPage({
                   {product.discount_percent && product.discount_percent > 0 ? (
                     <>
                       <span className="text-red-600 dark:text-red-400">
-                        {formatCurrencyUSD(Math.round(Number(product.price) * (1 - product.discount_percent / 100)))}
+                        {formatCurrencyUSD(getFinalPrice(product.price, product.discount_percent))}
                       </span>
                       <span className="text-lg text-slate-400 line-through pb-1 font-medium">
                         {formatCurrencyUSD(product.price)}
@@ -188,9 +197,7 @@ export default async function ProductDetailPage({
                     product={{
                       id: product.id,
                       name: product.name,
-                      price: product.discount_percent && product.discount_percent > 0 
-                        ? Math.round(Number(product.price) * (1 - product.discount_percent / 100))
-                        : Number(product.price),
+                      price: getFinalPrice(product.price, product.discount_percent),
                       stock_num: product.stock_num ?? 0
                     }} 
                     isAuthenticated={!!session} 

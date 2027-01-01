@@ -2,7 +2,22 @@ import { createClient } from "@/lib/supabase/server";
 import { sql } from "@/lib/db";
 import { createSession } from "@/lib/auth";
 import { resolveRole, type Role } from "@/lib/admin";
+import type { User } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+
+/**
+ * True when Google or GitHub itself vouches for the address. user.email alone
+ * is not enough: with email confirmation off in Supabase, a signed-in user can
+ * change it to any address, including the admin's.
+ */
+function isEmailFromProvider(user: User): boolean {
+  return !!user.email && !!user.identities?.some(
+    ({ provider, identity_data: data }) =>
+      provider !== "email" &&
+      data?.email_verified !== false &&
+      data?.email?.toLowerCase() === user.email!.toLowerCase(),
+  );
+}
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -23,6 +38,10 @@ export async function GET(request: NextRequest) {
   }
 
   const { user } = data;
+  if (!isEmailFromProvider(user)) {
+    console.error("OAuth callback error: email not confirmed by the provider");
+    return NextResponse.redirect(`${origin}/auth?error=oauth_failed`);
+  }
   const email = user.email!;
   const name =
     user.user_metadata?.full_name ||
@@ -42,6 +61,11 @@ export async function GET(request: NextRequest) {
 
   if (existingUser) {
     userId = existingUser.id;
+    // The provider proved ownership. Drop a password set before anyone had.
+    await sql`
+      UPDATE users SET email_verified = TRUE, password_hash = 'oauth-no-password'
+      WHERE id = ${userId} AND email_verified = FALSE
+    `;
     role = resolveRole(email, existingUser.role);
   } else {
     const [newUser] = await sql`

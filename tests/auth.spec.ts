@@ -45,9 +45,9 @@ test("Registering shows verification code screen (not a redirect)", async ({ pag
 
   await page.click('button:has-text("Create Account")');
 
-  // Should NOT redirect to home — should show the 6-digit code input
-  // Your code uses placeholder="000000"
-  await expect(page.locator('input[placeholder="000000"]')).toBeVisible({ timeout: 10_000 });
+  // Should NOT redirect to home — should show the code input
+  // Your code uses placeholder="XXXXXXXX"
+  await expect(page.locator('input[placeholder="XXXXXXXX"]')).toBeVisible({ timeout: 10_000 });
   await expect(page).not.toHaveURL("/");
 });
 

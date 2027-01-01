@@ -11,6 +11,21 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+// Messages contain verification codes and personal details, which do not belong
+// in production logs.
+function debugLog(message: string) {
+  if (process.env.NODE_ENV !== "production") console.log(message);
+}
+
+// Names come from users: unescaped, they could add links to mail we send.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 // Demo addresses have no mailbox; sending to them would only bounce back.
 async function deliver(mailOptions: { from: string; to: string; subject: string; html: string }) {
   if (isDemoEmail(mailOptions.to)) return;
@@ -22,17 +37,17 @@ export async function sendVerificationEmail(
   token: string,
 ): Promise<{ success: boolean; error?: unknown }> {
   try {
-    // We always log the verification code to the console for easy debugging
-    console.log("\n========================================================");
-    console.log("📧 VERIFICATION CODE");
-    console.log(`To: ${email}`);
-    console.log(`Your 6-digit verification code is:`);
-    console.log(`         *** ${token} ***`);
-    console.log("========================================================\n");
+    // Log the verification code during development for easy debugging
+    debugLog("\n========================================================");
+    debugLog("📧 VERIFICATION CODE");
+    debugLog(`To: ${email}`);
+    debugLog(`Your verification code is:`);
+    debugLog(`         *** ${token} ***`);
+    debugLog("========================================================\n");
 
     // If no App Password is provided, we simulate sending the email in the console.
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) {
-      console.log("Skipping real email sending because GMAIL_USER or GMAIL_APP_PASS is not set.");
+      debugLog("Skipping real email sending because GMAIL_USER or GMAIL_APP_PASS is not set.");
       return { success: true };
     }
 
@@ -40,7 +55,7 @@ export async function sendVerificationEmail(
       from: `"Your Shop" <${process.env.GMAIL_USER}>`,
       to: email,
       subject: "Your Verification Code",
-      html: `<p>Your 6-digit verification code is: <strong>${token}</strong></p><p>This code will expire in 15 minutes.</p>`,
+      html: `<p>Your verification code is: <strong>${token}</strong></p><p>This code will expire in 15 minutes.</p>`,
     };
 
     await deliver(mailOptions);
@@ -70,17 +85,17 @@ export async function sendOrderNotificationToSeller({
   remainingStock: number;
 }) {
   try {
-    console.log("\n========================================================");
-    console.log("📧 ORDER NOTIFICATION");
-    console.log(`To Seller: ${sellerEmail}`);
-    console.log(`Buyer: ${buyerName} (${buyerEmail})`);
-    console.log(`Product: [${productId}] ${productName}`);
-    console.log(`Quantity: ${quantity}`);
-    console.log(`Stock Remaining: ${remainingStock}`);
-    console.log("========================================================\n");
+    debugLog("\n========================================================");
+    debugLog("📧 ORDER NOTIFICATION");
+    debugLog(`To Seller: ${sellerEmail}`);
+    debugLog(`Buyer: ${buyerName} (${buyerEmail})`);
+    debugLog(`Product: [${productId}] ${productName}`);
+    debugLog(`Quantity: ${quantity}`);
+    debugLog(`Stock Remaining: ${remainingStock}`);
+    debugLog("========================================================\n");
 
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) {
-      console.log("Skipping real email sending because GMAIL_USER or GMAIL_APP_PASS is not set.");
+      debugLog("Skipping real email sending because GMAIL_USER or GMAIL_APP_PASS is not set.");
       return { success: true };
     }
 
@@ -91,12 +106,12 @@ export async function sendOrderNotificationToSeller({
       html: `
         <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
           <h2 style="color: #2563eb;">New Order Received!</h2>
-          <p>User <strong>${buyerName}</strong> (${buyerEmail}) has purchased your product.</p>
+          <p>User <strong>${escapeHtml(buyerName)}</strong> (${escapeHtml(buyerEmail)}) has purchased your product.</p>
           <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
           <p><strong>Product Details:</strong></p>
           <ul style="list-style: none; padding: 0;">
             <li><strong>ID:</strong> ${productId}</li>
-            <li><strong>Name:</strong> ${productName}</li>
+            <li><strong>Name:</strong> ${escapeHtml(productName)}</li>
             <li><strong>Quantity Bought:</strong> ${quantity}</li>
           </ul>
           <p style="margin-top: 20px; padding: 10px; background-color: #f8fafc; border-radius: 6px;">
@@ -119,11 +134,11 @@ export async function sendOrderNotificationToSeller({
 
 export async function sendProductPendingEmail(sellerEmail: string, productName: string) {
   try {
-    console.log("\n========================================================");
-    console.log("📧 PRODUCT PENDING APPROVAL");
-    console.log(`To Seller: ${sellerEmail}`);
-    console.log(`Product: ${productName}`);
-    console.log("========================================================\n");
+    debugLog("\n========================================================");
+    debugLog("📧 PRODUCT PENDING APPROVAL");
+    debugLog(`To Seller: ${sellerEmail}`);
+    debugLog(`Product: ${productName}`);
+    debugLog("========================================================\n");
 
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) return { success: true };
 
@@ -134,7 +149,7 @@ export async function sendProductPendingEmail(sellerEmail: string, productName: 
       html: `
         <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
           <h2 style="color: #2563eb;">Product Under Review</h2>
-          <p>We've received your product listing for <strong>${productName}</strong>.</p>
+          <p>We've received your product listing for <strong>${escapeHtml(productName)}</strong>.</p>
           <p>Our team is currently reviewing it to ensure it meets our quality and safety standards.</p>
           <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
           <p style="font-size: 14px; color: #64748b;">
@@ -158,11 +173,11 @@ export async function sendProductPendingEmail(sellerEmail: string, productName: 
 export async function sendProductStatusEmail(sellerEmail: string, productName: string, status: 'approved' | 'rejected') {
   try {
     const isApproved = status === 'approved';
-    console.log("\n========================================================");
-    console.log(`📧 PRODUCT ${status.toUpperCase()}`);
-    console.log(`To Seller: ${sellerEmail}`);
-    console.log(`Product: ${productName}`);
-    console.log("========================================================\n");
+    debugLog("\n========================================================");
+    debugLog(`📧 PRODUCT ${status.toUpperCase()}`);
+    debugLog(`To Seller: ${sellerEmail}`);
+    debugLog(`Product: ${productName}`);
+    debugLog("========================================================\n");
 
     if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASS) return { success: true };
 
@@ -173,7 +188,7 @@ export async function sendProductStatusEmail(sellerEmail: string, productName: s
       html: `
         <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
           <h2 style="color: ${isApproved ? '#10b981' : '#ef4444'};">${isApproved ? 'Great news! Your product is live.' : 'Update on your product submission'}</h2>
-          <p>Your product <strong>${productName}</strong> has been ${status} by our moderation team.</p>
+          <p>Your product <strong>${escapeHtml(productName)}</strong> has been ${status} by our moderation team.</p>
           ${isApproved 
             ? `<p>It's now visible to all customers on the marketplace. Check it out and start sharing the link!</p>`
             : `<p>Unfortunately, your product could not be published at this time. Please review our guidelines and update your listing via the Seller Dashboard.</p>`
