@@ -54,9 +54,8 @@ test("Demo seller cannot become Admin, even with a forged request", async ({ pag
     forged = true;
     await route.continue({ postData: body.replace('"Buyer"', '"Admin"') });
   });
-  const response = page.waitForResponse((r) => r.request().method() === "POST");
   await switchButton.click();
-  expect((await response).status()).toBe(500);
+  await expect(page.getByText("The role of a demo account cannot be changed")).toBeVisible();
   expect(forged).toBe(true);
 
   await page.goto("/admin");
@@ -69,9 +68,8 @@ test("Demo account details cannot be changed by a visitor", async ({ page }) => 
   await loginAsSeller(page);
   await page.goto("/account");
   await page.fill('input[name="name"]', "Renamed by a visitor");
-  const response = page.waitForResponse((r) => r.request().method() === "POST");
   await page.getByRole("button", { name: "Save Account Settings" }).click();
-  expect((await response).status()).toBe(500);
+  await expect(page.getByText("Demo account details cannot be changed")).toBeVisible();
 
   await page.reload();
   await expect(page.locator('input[name="name"]')).toHaveValue("Demo Seller");

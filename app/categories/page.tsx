@@ -16,6 +16,7 @@ export default async function CategoriesPage() {
   const rows = await sql<CategoryRow[]>`
     SELECT category, COUNT(*)::int AS count
     FROM products
+    WHERE status = 'approved'
     GROUP BY category
   `;
 

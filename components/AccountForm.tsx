@@ -30,6 +30,8 @@ export function AccountForm({
            form.querySelector<HTMLInputElement>('input[name="currentPassword"]')!.value = '';
            form.querySelector<HTMLInputElement>('input[name="newPassword"]')!.value = '';
         }
+      } else {
+        toast.error(result.error);
       }
     } catch (e: any) {
       toast.error(e.message);
@@ -144,7 +146,11 @@ export function AccountForm({
                 
                 setRoleChangePending(true);
                 try {
-                  await changeRole(newRole);
+                  const result = await changeRole(newRole);
+                  if (!result.success) {
+                    toast.error(result.error);
+                    return;
+                  }
                   toast.success(`Role changed! Refreshing...`, { duration: 2000 });
                   setTimeout(() => window.location.reload(), 800);
                 } catch (e: any) {
@@ -171,7 +177,11 @@ export function AccountForm({
                 onClick={async () => {
                   setRoleChangePending(true);
                   try {
-                    await changeRole('Admin');
+                    const result = await changeRole('Admin');
+                    if (!result.success) {
+                      toast.error(result.error);
+                      return;
+                    }
                     toast.success("Admin powers restored! Refreshing...", { duration: 2000 });
                     setTimeout(() => window.location.reload(), 800);
                   } catch (e: any) {

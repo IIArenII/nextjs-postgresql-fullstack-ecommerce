@@ -61,12 +61,14 @@ export async function GET(request: NextRequest) {
 
   if (existingUser) {
     userId = existingUser.id;
-    // The provider proved ownership. Drop a password set before anyone had.
-    await sql`
-      UPDATE users SET email_verified = TRUE, password_hash = 'oauth-no-password'
+    // The provider proved ownership. Drop what an unproven sign-up had set.
+    const [claimed] = await sql`
+      UPDATE users SET
+        email_verified = TRUE, password_hash = 'oauth-no-password', name = ${name}, role = 'Buyer'
       WHERE id = ${userId} AND email_verified = FALSE
+      RETURNING role
     `;
-    role = resolveRole(email, existingUser.role);
+    role = resolveRole(email, claimed?.role ?? existingUser.role);
   } else {
     const [newUser] = await sql`
       INSERT INTO users (email, name, password_hash, role, email_verified)

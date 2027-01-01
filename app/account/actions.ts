@@ -24,7 +24,7 @@ export async function updateAccount(formData: FormData) {
 
   // Demo logins are shared: one visitor must not lock out or rename the rest
   if (isDemoEmail(user.email)) {
-    throw new Error("Demo account details cannot be changed");
+    return { success: false as const, error: "Demo account details cannot be changed" };
   }
 
   // 2. If trying to change password, verify current password
@@ -49,7 +49,7 @@ export async function updateAccount(formData: FormData) {
   `;
 
   revalidatePath("/account");
-  return { success: true };
+  return { success: true as const };
 }
 
 export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
@@ -59,6 +59,11 @@ export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
   // Only the account named in ADMIN_EMAIL may switch to Admin
   const [user] = await sql`SELECT email FROM users WHERE id = ${session.userId}`;
   const isAdminAuthorized = isAdminEmail(user?.email);
+
+  // Demo logins are shared: a switch would change the role for every visitor
+  if (user && isDemoEmail(user.email)) {
+    return { success: false as const, error: "The role of a demo account cannot be changed" };
+  }
 
   if (newRole === "Admin" && !isAdminAuthorized) {
     throw new Error("Unauthorized to become Admin");
@@ -78,5 +83,5 @@ export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
   await createSession({ userId: session.userId, role: newRole });
 
   revalidatePath("/account");
-  return { success: true };
+  return { success: true as const };
 }
