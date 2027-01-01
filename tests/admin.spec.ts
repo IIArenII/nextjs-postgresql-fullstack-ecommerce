@@ -64,3 +64,15 @@ test("Demo seller cannot become Admin, even with a forged request", async ({ pag
   await page.goto("/account");
   await expect(switchButton).toBeVisible(); // still a Seller
 });
+
+test("Demo account details cannot be changed by a visitor", async ({ page }) => {
+  await loginAsSeller(page);
+  await page.goto("/account");
+  await page.fill('input[name="name"]', "Renamed by a visitor");
+  const response = page.waitForResponse((r) => r.request().method() === "POST");
+  await page.getByRole("button", { name: "Save Account Settings" }).click();
+  expect((await response).status()).toBe(500);
+
+  await page.reload();
+  await expect(page.locator('input[name="name"]')).toHaveValue("Demo Seller");
+});

@@ -36,7 +36,7 @@ This is a Next.js 16 App Router ecommerce storefront demo using PostgreSQL direc
 
 **Auth flow** (`app/auth/`): The auth page is a client component that calls the `handleAuth` server action. The action hashes passwords with bcrypt, signs a 24h JWT with `jose`, and stores it as an `httpOnly` session cookie. `logout()` deletes that cookie. Signing and verifying both live in `lib/auth.ts` (`createSession`, `getSession`). There is no middleware protecting routes — auth is purely client-initiated.
 
-**Admin and demo accounts** (`lib/admin.ts`, `lib/demo-accounts.mjs`): Only the account whose address equals the server-only `ADMIN_EMAIL` can hold the Admin role; a stored `role = 'Admin'` is not enough on its own. Guard admin pages and actions with `isCurrentUserAdmin()` from `lib/auth.ts`, which re-reads the database. The demo accounts (`satici@example.com`, `alici@example.com`) can never be admin. Never send the admin address to the client; pass a boolean.
+**Admin and demo accounts** (`lib/admin.ts`, `lib/demo-accounts.mjs`): Only the account whose address equals the server-only `ADMIN_EMAIL` can hold the Admin role; a stored `role = 'Admin'` is not enough on its own. Guard admin pages and actions with `isCurrentUserAdmin()` from `lib/auth.ts`, which re-reads the database. The demo accounts (`satici@example.com`, `alici@example.com`) can never be admin, cannot edit their profile or password, and see no buyer details, because the logins are shared. Never send the admin address to the client; pass a boolean.
 
 **`AppShell` component** (`components/AppShell.tsx`): Shared layout wrapper used by all pages. Provides the sticky header with nav links, theme toggle, account link, logout button, and a consistent page title/subtitle area.
 

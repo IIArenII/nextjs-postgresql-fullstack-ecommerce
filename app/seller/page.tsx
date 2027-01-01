@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { isDemoEmail } from "@/lib/demo-accounts.mjs";
 import { AppShell } from "@/components/AppShell";
 import { SellerDashboard } from "@/components/SellerDashboard";
 
@@ -82,6 +83,14 @@ export default async function SellerPage() {
     ORDER BY o.created_at DESC
   ` : [];
 
+  // The demo seller login is shared, so its visitors must not see each other's details
+  const [seller] = isSeller
+    ? await sql<{ email: string }[]>`SELECT email FROM users WHERE id = ${session.userId}`
+    : [];
+  const visibleOrders = seller && isDemoEmail(seller.email)
+    ? orders.map((o) => ({ ...o, buyer_name: "Customer", buyer_email: "hidden" }))
+    : orders;
+
   return (
     <AppShell
       title="Seller Dashboard"
@@ -89,7 +98,7 @@ export default async function SellerPage() {
     >
       <SellerDashboard 
         listings={listings} 
-        orders={orders} 
+        orders={visibleOrders} 
         categories={PRODUCT_CATEGORIES} 
         isSeller={isSeller} 
       />

@@ -29,7 +29,7 @@ Visitors share two demo accounts, `satici@example.com` (Seller) and `alici@examp
 node --env-file=.env.local --env-file=.env.test scripts/seed_test_users.mjs
 ```
 
-Their passwords come from `TEST_SELLER_PASSWORD` and `TEST_BUYER_PASSWORD`. A demo account can never become Admin.
+Their passwords come from `TEST_SELLER_PASSWORD` and `TEST_BUYER_PASSWORD`. A demo account can never become Admin, and visitors cannot change its name or password or see who bought its products.
 
 The admin is the one registered account whose address equals `ADMIN_EMAIL`, spelled exactly as it was registered. If the variable is unset, nobody is an admin. That account switches to Admin from its Account page.
 

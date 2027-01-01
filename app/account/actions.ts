@@ -3,6 +3,7 @@
 import { sql } from "@/lib/db";
 import { createSession, getSession } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin";
+import { isDemoEmail } from "@/lib/demo-accounts.mjs";
 import bcrypt from "bcrypt";
 import { revalidatePath } from "next/cache";
 import { validatePassword } from "@/lib/validation";
@@ -18,8 +19,13 @@ export async function updateAccount(formData: FormData) {
   if (!name) throw new Error("Name is required");
 
   // 1. Fetch current user
-  const [user] = await sql`SELECT password_hash FROM users WHERE id = ${session.userId}`;
+  const [user] = await sql`SELECT email, password_hash FROM users WHERE id = ${session.userId}`;
   if (!user) throw new Error("User not found");
+
+  // Demo logins are shared: one visitor must not lock out or rename the rest
+  if (isDemoEmail(user.email)) {
+    throw new Error("Demo account details cannot be changed");
+  }
 
   // 2. If trying to change password, verify current password
   let newHash = user.password_hash;
