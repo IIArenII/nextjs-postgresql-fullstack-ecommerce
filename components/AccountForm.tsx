@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import type { Role } from "@/lib/admin";
 import { updateAccount, changeRole } from "@/app/account/actions";
 import { User, Lock, Mail, ShieldCheck, ArrowLeftRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-export function AccountForm({ user }: { user: any }) {
+export function AccountForm({
+  user,
+  canBecomeAdmin,
+}: {
+  user: { name: string; email: string; role: Role };
+  canBecomeAdmin: boolean;
+}) {
   const [isPending, setIsPending] = useState(false);
   const [roleChangePending, setRoleChangePending] = useState(false);
   const router = useRouter();
@@ -23,6 +30,8 @@ export function AccountForm({ user }: { user: any }) {
            form.querySelector<HTMLInputElement>('input[name="currentPassword"]')!.value = '';
            form.querySelector<HTMLInputElement>('input[name="newPassword"]')!.value = '';
         }
+      } else {
+        toast.error(result.error);
       }
     } catch (e: any) {
       toast.error(e.message);
@@ -137,7 +146,11 @@ export function AccountForm({ user }: { user: any }) {
                 
                 setRoleChangePending(true);
                 try {
-                  await changeRole(newRole);
+                  const result = await changeRole(newRole);
+                  if (!result.success) {
+                    toast.error(result.error);
+                    return;
+                  }
                   toast.success(`Role changed! Refreshing...`, { duration: 2000 });
                   setTimeout(() => window.location.reload(), 800);
                 } catch (e: any) {
@@ -157,14 +170,18 @@ export function AccountForm({ user }: { user: any }) {
             </button>
 
             {/* Special Restore Admin Button for authorized account */}
-            {user.email === 'aerenevli@gmail.com' && user.role !== 'Admin' && (
+            {canBecomeAdmin && user.role !== 'Admin' && (
               <button
                 type="button"
                 disabled={roleChangePending}
                 onClick={async () => {
                   setRoleChangePending(true);
                   try {
-                    await changeRole('Admin');
+                    const result = await changeRole('Admin');
+                    if (!result.success) {
+                      toast.error(result.error);
+                      return;
+                    }
                     toast.success("Admin powers restored! Refreshing...", { duration: 2000 });
                     setTimeout(() => window.location.reload(), 800);
                   } catch (e: any) {

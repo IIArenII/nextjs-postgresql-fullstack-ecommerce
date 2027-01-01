@@ -28,8 +28,8 @@ test.describe("Shopping Bag Functionality", () => {
     await page.goto("/products");
     
     // Ensure we are TRULY logged in by checking navbar
-    // We use the aria-label we just added for mobile robustness
-    await expect(page.getByLabel("Account Settings")).toBeVisible();
+    // (the account icon leads guests to /auth instead)
+    await expect(page.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", "/account");
 
     // 2. Go to first product and add to bag
     await page.locator('text=Details').first().click();
@@ -52,7 +52,7 @@ test.describe("Shopping Bag Functionality", () => {
     // 5. Go to bag page and verify item is there
     await bagButton.click();
     await page.waitForURL("/bag");
-    await expect(page.getByText(productName!, { exact: false })).toBeVisible();
+    await expect(page.getByRole("link", { name: productName!, exact: true })).toBeVisible();
 
     // 6. Test quantity updates and removal
     await page.getByLabel("Increase quantity").click();

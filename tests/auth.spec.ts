@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsBuyer, loginAsSeller } from "./helpers";
+import { DEMO_BUYER_EMAIL } from "../lib/demo-accounts.mjs";
 
 // ─────────────────────────────────────────────────────────────
 // AUTH PAGE TESTS
@@ -29,8 +30,11 @@ test("Toggling to register form shows extra fields", async ({ page }) => {
 });
 
 test("Registering shows verification code screen (not a redirect)", async ({ page }) => {
-  // Use a unique random email so this test can run repeatedly
-  const email = `testuser_${Date.now()}@example.com`;
+  // Unique per run. Sign-up accepts only well-known providers, and Gmail allows
+  // no hyphens, so this address passes the check but cannot belong to anyone.
+  const email = `e2e-${Date.now()}@gmail.com`;
+  // Sign-ups are limited per visitor: count each run as a new one
+  await page.setExtraHTTPHeaders({ "x-real-ip": `e2e-${Date.now()}` });
 
   await page.goto("/auth");
   await page.click("text=New here? Create an account");
@@ -44,16 +48,16 @@ test("Registering shows verification code screen (not a redirect)", async ({ pag
 
   await page.click('button:has-text("Create Account")');
 
-  // Should NOT redirect to home — should show the 6-digit code input
-  // Your code uses placeholder="000000"
-  await expect(page.locator('input[placeholder="000000"]')).toBeVisible({ timeout: 10_000 });
+  // Should NOT redirect to home — should show the code input
+  // Your code uses placeholder="XXXXXXXX"
+  await expect(page.locator('input[placeholder="XXXXXXXX"]')).toBeVisible({ timeout: 10_000 });
   await expect(page).not.toHaveURL("/");
 });
 
 test("Login with wrong password shows an error", async ({ page }) => {
   await page.goto("/auth");
 
-  await page.fill('input[name="email"]', process.env.TEST_BUYER_EMAIL!);
+  await page.fill('input[name="email"]', DEMO_BUYER_EMAIL);
   await page.fill('input[name="password"]', "WrongPassword999");
   await page.click('button:has-text("Sign In")');
 

@@ -5,8 +5,8 @@ import { PRODUCT_CATEGORIES } from '@/lib/constants'
 const BASE_URL = 'https://storefront.com'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Fetch all product IDs
-  const products = await sql<{ id: number }[]>`SELECT id FROM products`
+  // Fetch the IDs of products the public may see
+  const products = await sql<{ id: number }[]>`SELECT id FROM products WHERE status = 'approved'`
   
   const productEntries = products.map((p) => ({
     url: `${BASE_URL}/products/${p.id}`,

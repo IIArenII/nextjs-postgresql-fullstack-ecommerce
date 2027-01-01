@@ -1,17 +1,12 @@
 "use server";
 
 import { sql } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { createSession, getSession } from "@/lib/auth";
+import { isAdminEmail } from "@/lib/admin";
+import { isDemoEmail } from "@/lib/demo-accounts.mjs";
 import bcrypt from "bcrypt";
 import { revalidatePath } from "next/cache";
-import { SignJWT } from "jose";
-import { cookies } from "next/headers";
 import { validatePassword } from "@/lib/validation";
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET,
-);
-
-
 
 export async function updateAccount(formData: FormData) {
   const session = await getSession();
@@ -24,8 +19,13 @@ export async function updateAccount(formData: FormData) {
   if (!name) throw new Error("Name is required");
 
   // 1. Fetch current user
-  const [user] = await sql`SELECT password_hash FROM users WHERE id = ${session.userId}`;
+  const [user] = await sql`SELECT email, password_hash FROM users WHERE id = ${session.userId}`;
   if (!user) throw new Error("User not found");
+
+  // Demo logins are shared: one visitor must not lock out or rename the rest
+  if (isDemoEmail(user.email)) {
+    return { success: false as const, error: "Demo account details cannot be changed" };
+  }
 
   // 2. If trying to change password, verify current password
   let newHash = user.password_hash;
@@ -49,16 +49,21 @@ export async function updateAccount(formData: FormData) {
   `;
 
   revalidatePath("/account");
-  return { success: true };
+  return { success: true as const };
 }
 
 export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
   const session = await getSession();
   if (!session) throw new Error("Not authenticated");
 
-  // Only allow switching to Admin if users is the authorized account
+  // Only the account named in ADMIN_EMAIL may switch to Admin
   const [user] = await sql`SELECT email FROM users WHERE id = ${session.userId}`;
-  const isAdminAuthorized = user?.email === 'aerenevli@gmail.com';
+  const isAdminAuthorized = isAdminEmail(user?.email);
+
+  // Demo logins are shared: a switch would change the role for every visitor
+  if (user && isDemoEmail(user.email)) {
+    return { success: false as const, error: "The role of a demo account cannot be changed" };
+  }
 
   if (newRole === "Admin" && !isAdminAuthorized) {
     throw new Error("Unauthorized to become Admin");
@@ -75,20 +80,8 @@ export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
 
   // 2. Reissue the JWT cookie with the new role
   // This is critical — without this the app still reads the old role until re-login
-  const token = await new SignJWT({ userId: session.userId, role: newRole })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("24h")
-    .sign(secret);
-
-  const cookieStore = await cookies();
-  cookieStore.set("session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24,
-  });
+  await createSession({ userId: session.userId, role: newRole });
 
   revalidatePath("/account");
-  return { success: true };
+  return { success: true as const };
 }

@@ -27,7 +27,7 @@ export default async function FavoritesPage() {
       TRUE AS is_favorited
     FROM products p
     INNER JOIN favorite_products f ON p.id = f.product_id
-    WHERE f.user_id = ${session.userId}::uuid
+    WHERE f.user_id = ${session.userId}::uuid AND p.status = 'approved'
     ORDER BY f.created_at DESC
   `;
 

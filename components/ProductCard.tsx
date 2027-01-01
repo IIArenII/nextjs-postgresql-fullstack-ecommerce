@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { formatCurrencyUSD } from "@/lib/format";
+import { formatCurrencyUSD, getFinalPrice } from "@/lib/format";
 import { FavoriteButton } from "./FavoriteButton";
 import { motion } from "framer-motion";
 
@@ -23,9 +23,7 @@ export function ProductCard({
 }) {
   const originalPrice = Number(product.price);
   const discountPercent = product.discount_percent || 0;
-  const discountedPrice = discountPercent > 0 
-    ? Math.round(originalPrice * (1 - discountPercent / 100))
-    : originalPrice;
+  const discountedPrice = getFinalPrice(originalPrice, discountPercent);
 
   return (
     <motion.div 

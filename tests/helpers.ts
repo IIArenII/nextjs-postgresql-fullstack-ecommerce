@@ -1,23 +1,24 @@
 import { Page } from "@playwright/test";
+import { DEMO_BUYER_EMAIL, DEMO_SELLER_EMAIL } from "../lib/demo-accounts.mjs";
 
 /**
- * Logs in as a Buyer using the credentials from .env.test
+ * Logs in as the demo Buyer (password from .env.test)
  * Waits for the redirect to the home page before returning.
  */
 export async function loginAsBuyer(page: Page) {
   await loginWith(page, {
-    email: process.env.TEST_BUYER_EMAIL!,
+    email: DEMO_BUYER_EMAIL,
     password: process.env.TEST_BUYER_PASSWORD!,
   });
 }
 
 /**
- * Logs in as a Seller using the credentials from .env.test
+ * Logs in as the demo Seller (password from .env.test)
  * Waits for the redirect to the home page before returning.
  */
 export async function loginAsSeller(page: Page) {
   await loginWith(page, {
-    email: process.env.TEST_SELLER_EMAIL!,
+    email: DEMO_SELLER_EMAIL,
     password: process.env.TEST_SELLER_PASSWORD!,
   });
 }

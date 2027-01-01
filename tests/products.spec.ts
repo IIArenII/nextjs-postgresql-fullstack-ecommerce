@@ -4,7 +4,7 @@ test("Home page shows featured products", async ({ page }) => {
   await page.goto("/");
   
   // Check for the Storefront logo in the header
-  await expect(page.getByLabel("Storefront Home")).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Storefront" })).toBeVisible();
 
   // Should see some product cards
   // Your code uses "Details" as the button text
@@ -12,11 +12,12 @@ test("Home page shows featured products", async ({ page }) => {
   await expect(productCards.first()).toBeVisible();
 });
 
-test("Can navigate to all products page", async ({ page }) => {
+test("Can navigate to all products page", async ({ page, isMobile }) => {
   await page.goto("/");
   
-  // Use the new aria-label for reliability on all device sizes
-  const productsLink = page.getByLabel("Products").first();
+  // Small screens keep the navigation links in a menu
+  if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+  const productsLink = page.getByRole("link", { name: "Products", exact: true });
   await expect(productsLink).toBeVisible();
   await productsLink.click();
 
@@ -51,13 +52,13 @@ test("Product detail page shows correct information", async ({ page }) => {
 test("Categories page allows filtering", async ({ page }) => {
   await page.goto("/categories");
 
-  // Should see list of categories (AppShell title is "Categories")
-  await expect(page.getByRole("heading", { level: 1, name: "Categories" })).toBeVisible();
+  // Should see list of categories (AppShell title is "All Categories")
+  await expect(page.getByRole("heading", { level: 1, name: "All Categories" })).toBeVisible();
 
   // Find a category link
   const firstCategoryLink = page.locator('a[href*="/categories/"]').first();
-  // Grab the text from the bold part only
-  const catName = (await firstCategoryLink.locator('.font-semibold').textContent())?.trim();
+  // Grab the name only, without the product count
+  const catName = (await firstCategoryLink.getByRole("heading").textContent())?.trim();
   
   console.log(`Testing category: ${catName}`);
   
@@ -81,7 +82,7 @@ test("Search functionality works", async ({ page, isMobile }) => {
   await searchBtn.click();
 
   // Now fill the input (wait for it to be visible after click)
-  const searchInput = page.getByPlaceholder(/Search/i);
+  const searchInput = page.getByRole("textbox", { name: "Search...", exact: true });
   await expect(searchInput).toBeVisible();
   await searchInput.fill("NonExistentProductXYZ123");
   await searchInput.press("Enter");

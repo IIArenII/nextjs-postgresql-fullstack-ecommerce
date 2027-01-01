@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { isCurrentUserAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { updateProductStatus, deleteProductAdmin } from "./actions";
 import Link from "next/link";
+import { productVersion } from "@/lib/product-version";
 import { formatCurrencyUSD } from "@/lib/format";
 import { AdminDeleteButton } from "@/components/AdminDeleteButton";
 
@@ -22,20 +23,23 @@ type AdminProduct = {
   price: number;
   category: string;
   status: 'pending' | 'approved' | 'rejected';
+  description: string | null;
+  image_url: string | null;
+  discount_percent: number;
+  version: string;
   seller_name: string;
   seller_email: string;
   created_at: Date;
 };
 
 export default async function AdminPage() {
-  const session = await getSession();
-  
-  if (!session || session.role !== "Admin") {
+  if (!(await isCurrentUserAdmin())) {
     redirect("/");
   }
 
   const products = await sql<AdminProduct[]>`
     SELECT p.id, p.name, p.price, p.category, p.status, p.created_at,
+           p.description, p.image_url, p.discount_percent, ${productVersion()} AS version,
            u.name as seller_name, u.email as seller_email
     FROM products p
     JOIN users u ON p.seller_id = u.id
@@ -121,7 +125,17 @@ export default async function AdminPage() {
                         </span>
                         <span className="mt-1 text-xs text-slate-500">
                           {p.category} • {formatCurrencyUSD(p.price)}
+                          {p.discount_percent > 0 && ` • -${p.discount_percent}%`}
                         </span>
+                        {p.description && (
+                          <p className="mt-2 max-w-md whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-400">
+                            {p.description}
+                          </p>
+                        )}
+                        {p.image_url && (
+                          // eslint-disable-next-line @next/next/no-img-element -- sellers use any https host
+                          <img src={p.image_url} alt="" className="mt-2 h-20 w-20 rounded-lg object-cover" />
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-5">
@@ -136,14 +150,14 @@ export default async function AdminPage() {
                     <td className="px-6 py-5">
                       <div className="flex items-center justify-end gap-2">
                         {p.status !== 'approved' && (
-                          <form action={updateProductStatus.bind(null, p.id, 'approved')}>
+                          <form action={updateProductStatus.bind(null, p.id, 'approved', p.version)}>
                             <button className="rounded-xl bg-emerald-600 p-2 text-white shadow-sm transition hover:bg-emerald-700 active:scale-95" title="Approve">
                               <CheckCircle2 className="h-4 w-4" />
                             </button>
                           </form>
                         )}
                         {p.status !== 'rejected' && (
-                          <form action={updateProductStatus.bind(null, p.id, 'rejected')}>
+                          <form action={updateProductStatus.bind(null, p.id, 'rejected', p.version)}>
                             <button className="rounded-xl bg-amber-600 p-2 text-white shadow-sm transition hover:bg-amber-700 active:scale-95" title="Reject">
                               <XCircle className="h-4 w-4" />
                             </button>

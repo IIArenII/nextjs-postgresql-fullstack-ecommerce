@@ -24,6 +24,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   // Load cart from localStorage on mount
   useEffect(() => {
@@ -35,12 +36,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         console.error("Failed to load cart", e);
       }
     }
+    setIsLoaded(true);
   }, []);
 
-  // Save cart to localStorage on change
+  // Save cart to localStorage on change, but never before the saved one was read
   useEffect(() => {
+    if (!isLoaded) return;
     localStorage.setItem("shopping-bag", JSON.stringify(items));
-  }, [items]);
+  }, [items, isLoaded]);
 
   const addToCart = (product: { id: number; name: string; price: number; stock_num: number }, quantity: number) => {
     setItems((prev) => {

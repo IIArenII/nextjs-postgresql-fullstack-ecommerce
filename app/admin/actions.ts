@@ -1,33 +1,37 @@
 "use server";
 
 import { sql } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { isCurrentUserAdmin } from "@/lib/auth";
+import { productVersion } from "@/lib/product-version";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sendProductStatusEmail } from "@/lib/email";
 
-export async function updateProductStatus(productId: number, status: 'approved' | 'rejected' | 'pending') {
-  const session = await getSession();
-  if (!session || session.role !== "Admin") {
+export async function updateProductStatus(
+  productId: number,
+  status: 'approved' | 'rejected' | 'pending',
+  reviewedVersion: string,
+) {
+  if (!(await isCurrentUserAdmin())) {
     throw new Error("Unauthorized");
   }
 
-  // Get product name and seller email before update
   const [data] = await sql`
-    SELECT p.name, u.email 
-    FROM products p
-    JOIN users u ON p.seller_id = u.id
-    WHERE p.id = ${productId}
+    UPDATE products p
+    SET status = ${status}
+    FROM users u
+    WHERE p.id = ${productId} AND u.id = p.seller_id AND ${productVersion()} = ${reviewedVersion}
+    RETURNING p.name, u.email
   `;
 
-  await sql`
-    UPDATE products
-    SET status = ${status}
-    WHERE id = ${productId}
-  `;
+  // The seller edited it since the list was loaded: reload so it is reviewed again
+  if (!data) {
+    revalidatePath("/admin");
+    return;
+  }
 
   // Send notification if it's an approval or rejection
-  if (data?.email && (status === 'approved' || status === 'rejected')) {
+  if (data.email && (status === 'approved' || status === 'rejected')) {
     await sendProductStatusEmail(data.email, data.name, status);
   }
 
@@ -37,8 +41,7 @@ export async function updateProductStatus(productId: number, status: 'approved' 
 }
 
 export async function deleteProductAdmin(productId: number) {
-    const session = await getSession();
-    if (!session || session.role !== "Admin") {
+    if (!(await isCurrentUserAdmin())) {
       throw new Error("Unauthorized");
     }
   
