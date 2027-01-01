@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { isDemoEmail } from "@/lib/demo-accounts.mjs";
 
 // Using Nodemailer for Gmail.
 // Make sure to use GMAIL_USER and GMAIL_APP_PASS in your .env.local
@@ -9,6 +10,12 @@ const transporter = nodemailer.createTransport({
     pass: process.env.GMAIL_APP_PASS,
   },
 });
+
+// Demo addresses have no mailbox; sending to them would only bounce back.
+async function deliver(mailOptions: { from: string; to: string; subject: string; html: string }) {
+  if (isDemoEmail(mailOptions.to)) return;
+  await transporter.sendMail(mailOptions);
+}
 
 export async function sendVerificationEmail(
   email: string,
@@ -36,7 +43,7 @@ export async function sendVerificationEmail(
       html: `<p>Your 6-digit verification code is: <strong>${token}</strong></p><p>This code will expire in 15 minutes.</p>`,
     };
 
-    await transporter.sendMail(mailOptions);
+    await deliver(mailOptions);
 
     return { success: true };
   } catch (err) {
@@ -102,7 +109,7 @@ export async function sendOrderNotificationToSeller({
       `,
     };
 
-    await transporter.sendMail(mailOptions);
+    await deliver(mailOptions);
     return { success: true };
   } catch (err) {
     console.error("Failed to send order notification:", err);
@@ -140,7 +147,7 @@ export async function sendProductPendingEmail(sellerEmail: string, productName: 
       `,
     };
 
-    await transporter.sendMail(mailOptions);
+    await deliver(mailOptions);
     return { success: true };
   } catch (err) {
     console.error("Failed to send pending email:", err);
@@ -180,7 +187,7 @@ export async function sendProductStatusEmail(sellerEmail: string, productName: s
       `,
     };
 
-    await transporter.sendMail(mailOptions);
+    await deliver(mailOptions);
     return { success: true };
   } catch (err) {
     console.error("Failed to send status email:", err);

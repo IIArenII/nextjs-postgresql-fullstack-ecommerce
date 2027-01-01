@@ -20,8 +20,11 @@ npx playwright test --ui                   # Interactive UI mode
 Requires `.env.local` with:
 ```
 DATABASE_URL=postgres://...
-JWT_SECRET=...
+JWT_SECRET=...      # required, there is no fallback
+ADMIN_EMAIL=...     # optional; nobody is an admin when unset
 ```
+
+`.env.example` lists every variable, including the demo passwords used by the tests (`.env.test`).
 
 ## Architecture
 
@@ -31,7 +34,9 @@ This is a Next.js 16 App Router ecommerce storefront demo using PostgreSQL direc
 
 **Pages** are all React Server Components except `app/auth/page.tsx` (client component). They query the DB at render time with no intermediate API layer.
 
-**Auth flow** (`app/auth/`): The auth page is a client component that calls the `handleAuth` server action. The action hashes passwords with bcrypt, signs a 24h JWT with `jose`, and stores it as an `httpOnly` session cookie. `logout()` deletes that cookie. There is no middleware protecting routes — auth is purely client-initiated.
+**Auth flow** (`app/auth/`): The auth page is a client component that calls the `handleAuth` server action. The action hashes passwords with bcrypt, signs a 24h JWT with `jose`, and stores it as an `httpOnly` session cookie. `logout()` deletes that cookie. Signing and verifying both live in `lib/auth.ts` (`createSession`, `getSession`). There is no middleware protecting routes — auth is purely client-initiated.
+
+**Admin and demo accounts** (`lib/admin.ts`, `lib/demo-accounts.mjs`): Only the account whose address equals the server-only `ADMIN_EMAIL` can hold the Admin role; a stored `role = 'Admin'` is not enough on its own. Guard admin pages and actions with `isCurrentUserAdmin()` from `lib/auth.ts`, which re-reads the database. The demo accounts (`satici@example.com`, `alici@example.com`) can never be admin. Never send the admin address to the client; pass a boolean.
 
 **`AppShell` component** (`components/AppShell.tsx`): Shared layout wrapper used by all pages. Provides the sticky header with nav links, theme toggle, account link, logout button, and a consistent page title/subtitle area.
 

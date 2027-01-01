@@ -1,12 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { sql } from "@/lib/db";
-import { SignJWT } from "jose";
-import { cookies } from "next/headers";
+import { createSession } from "@/lib/auth";
+import { resolveRole, type Role } from "@/lib/admin";
 import { NextRequest, NextResponse } from "next/server";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET,
-);
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -42,11 +38,11 @@ export async function GET(request: NextRequest) {
   `;
 
   let userId: string;
-  let role: "Buyer" | "Seller";
+  let role: Role;
 
   if (existingUser) {
     userId = existingUser.id;
-    role = existingUser.role as "Buyer" | "Seller";
+    role = resolveRole(email, existingUser.role);
   } else {
     const [newUser] = await sql`
       INSERT INTO users (email, name, password_hash, role, email_verified)
@@ -58,19 +54,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Issue our standard JWT cookie so the rest of the app works unchanged
-  const token = await new SignJWT({ userId, role })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("24h")
-    .sign(secret);
-
-  const cookieStore = await cookies();
-  cookieStore.set("session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24,
-  });
+  await createSession({ userId, role });
 
   return NextResponse.redirect(`${origin}/`);
 }

@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import type { Role } from "@/lib/admin";
 import { updateAccount, changeRole } from "@/app/account/actions";
 import { User, Lock, Mail, ShieldCheck, ArrowLeftRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-export function AccountForm({ user }: { user: any }) {
+export function AccountForm({
+  user,
+  canBecomeAdmin,
+}: {
+  user: { name: string; email: string; role: Role };
+  canBecomeAdmin: boolean;
+}) {
   const [isPending, setIsPending] = useState(false);
   const [roleChangePending, setRoleChangePending] = useState(false);
   const router = useRouter();
@@ -157,7 +164,7 @@ export function AccountForm({ user }: { user: any }) {
             </button>
 
             {/* Special Restore Admin Button for authorized account */}
-            {user.email === 'aerenevli@gmail.com' && user.role !== 'Admin' && (
+            {canBecomeAdmin && user.role !== 'Admin' && (
               <button
                 type="button"
                 disabled={roleChangePending}

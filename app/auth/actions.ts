@@ -2,15 +2,11 @@
 
 import { sql } from "@/lib/db";
 import bcrypt from "bcrypt";
-import { SignJWT } from "jose";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 import { sendVerificationEmail } from "@/lib/email";
-
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || "your-secret-key-change-me",
-);
-
+import { createSession } from "@/lib/auth";
+import { resolveRole, type Role } from "@/lib/admin";
 import { validateEmail, validatePassword } from "@/lib/validation";
 
 export async function handleAuth(formData: FormData) {
@@ -20,7 +16,7 @@ export async function handleAuth(formData: FormData) {
   const name = formData.get("name") as string;
 
   let userId: string;
-  let role: "Buyer" | "Seller" | "Admin" = "Buyer";
+  let role: Role = "Buyer";
 
   if (type === "register") {
     // Validate Gmail and Password
@@ -80,24 +76,11 @@ export async function handleAuth(formData: FormData) {
     }
 
     userId = user.id;
-    role = user.role as "Buyer" | "Seller" | "Admin";
+    role = resolveRole(email, user.role);
   }
 
   // Create JWT Session with the UUID
-  const token = await new SignJWT({ userId, role })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("24h")
-    .sign(secret);
-
-  // Set as HttpOnly cookie for security
-  const cookieStore = await cookies(); // Add 'await' here
-  cookieStore.set("session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24,
-  });
+  await createSession({ userId, role });
 
   return { success: true, role };
 }

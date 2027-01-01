@@ -3,7 +3,7 @@ A premium e-commerce platform built with Next.js and PostgreSQL.
 
 ## Getting Started
 
-First, run the development server:
+Copy the variables you need from [`.env.example`](.env.example) into `.env.local` (app) and `.env.test` (demo account passwords), then run the development server:
 
 ```bash
 npm run dev
@@ -20,6 +20,26 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Demo accounts and admin
+
+Visitors share two demo accounts, `satici@example.com` (Seller) and `alici@example.com` (Buyer). Create or refresh them with:
+
+```bash
+node --env-file=.env.local --env-file=.env.test scripts/seed_test_users.mjs
+```
+
+Their passwords come from `TEST_SELLER_PASSWORD` and `TEST_BUYER_PASSWORD`. A demo account can never become Admin.
+
+The admin is the one registered account whose address equals `ADMIN_EMAIL`, spelled exactly as it was registered. If the variable is unset, nobody is an admin. That account switches to Admin from its Account page.
+
+To set a new password for an existing account without the site running, put `RESET_EMAIL` and `RESET_PASSWORD` in `.env.local`, run the script, then remove them:
+
+```bash
+node --env-file=.env.local scripts/reset_password.mjs
+```
+
+`migrations/007_admin_moderation.sql` still names a past admin address. It is kept as it was applied; the role it sets has no effect unless `ADMIN_EMAIL` names the same account.
 
 ## Learn More
 

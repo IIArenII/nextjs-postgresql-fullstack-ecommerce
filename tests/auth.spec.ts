@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { loginAsBuyer, loginAsSeller } from "./helpers";
+import { DEMO_BUYER_EMAIL } from "../lib/demo-accounts.mjs";
 
 // ─────────────────────────────────────────────────────────────
 // AUTH PAGE TESTS
@@ -53,7 +54,7 @@ test("Registering shows verification code screen (not a redirect)", async ({ pag
 test("Login with wrong password shows an error", async ({ page }) => {
   await page.goto("/auth");
 
-  await page.fill('input[name="email"]', process.env.TEST_BUYER_EMAIL!);
+  await page.fill('input[name="email"]', DEMO_BUYER_EMAIL);
   await page.fill('input[name="password"]', "WrongPassword999");
   await page.click('button:has-text("Sign In")');
 

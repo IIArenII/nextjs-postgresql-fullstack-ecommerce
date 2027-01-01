@@ -1,17 +1,11 @@
 "use server";
 
 import { sql } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { createSession, getSession } from "@/lib/auth";
+import { isAdminEmail } from "@/lib/admin";
 import bcrypt from "bcrypt";
 import { revalidatePath } from "next/cache";
-import { SignJWT } from "jose";
-import { cookies } from "next/headers";
 import { validatePassword } from "@/lib/validation";
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET,
-);
-
-
 
 export async function updateAccount(formData: FormData) {
   const session = await getSession();
@@ -56,9 +50,9 @@ export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
   const session = await getSession();
   if (!session) throw new Error("Not authenticated");
 
-  // Only allow switching to Admin if users is the authorized account
+  // Only the account named in ADMIN_EMAIL may switch to Admin
   const [user] = await sql`SELECT email FROM users WHERE id = ${session.userId}`;
-  const isAdminAuthorized = user?.email === 'aerenevli@gmail.com';
+  const isAdminAuthorized = isAdminEmail(user?.email);
 
   if (newRole === "Admin" && !isAdminAuthorized) {
     throw new Error("Unauthorized to become Admin");
@@ -75,19 +69,7 @@ export async function changeRole(newRole: "Buyer" | "Seller" | "Admin") {
 
   // 2. Reissue the JWT cookie with the new role
   // This is critical — without this the app still reads the old role until re-login
-  const token = await new SignJWT({ userId: session.userId, role: newRole })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("24h")
-    .sign(secret);
-
-  const cookieStore = await cookies();
-  cookieStore.set("session", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24,
-  });
+  await createSession({ userId: session.userId, role: newRole });
 
   revalidatePath("/account");
   return { success: true };

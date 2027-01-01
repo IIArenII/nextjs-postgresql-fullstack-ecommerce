@@ -1,36 +1,42 @@
 /**
  * scripts/seed_test_users.mjs
  *
- * This script creates (or refreshes) two dedicated test accounts
- * used by Playwright E2E tests, so you never have to use real accounts in tests.
+ * Creates (or refreshes) the two demo accounts shared with visitors and used
+ * by the Playwright E2E tests. Their addresses live in lib/demo-accounts.mjs;
+ * their passwords come from the environment (see .env.example).
  *
  * HOW TO USE:
- *   1. Fill in your own email/password credentials below.
- *   2. Run: node --env-file=.env.local scripts/seed_test_users.mjs
+ *   node --env-file=.env.local --env-file=.env.test scripts/seed_test_users.mjs
  */
 
 import postgres from "postgres";
 import bcrypt from "bcrypt";
+import { DEMO_BUYER_EMAIL, DEMO_SELLER_EMAIL } from "../lib/demo-accounts.mjs";
 
-// ─────────────────────────────────────────────
-//  FILL IN YOUR TEST CREDENTIALS HERE
-// ─────────────────────────────────────────────
+function requireEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`❌ ${name} is not set.`);
+    process.exit(1);
+  }
+  return value;
+}
+
 const TEST_BUYER = {
-  name: "Eren",
-  email: "evlieren4@gmail.com", 
-  password: "Eren123*",       
+  name: "Demo Buyer",
+  email: DEMO_BUYER_EMAIL,
+  password: requireEnv("TEST_BUYER_PASSWORD"),
   role: "Buyer",
 };
 
 const TEST_SELLER = {
-  name: "Eren",
-  email: "aerenevli@gmail.com", 
-  password: "Eren123*",        
+  name: "Demo Seller",
+  email: DEMO_SELLER_EMAIL,
+  password: requireEnv("TEST_SELLER_PASSWORD"),
   role: "Seller",
 };
-// ─────────────────────────────────────────────
 
-const sql = postgres(process.env.DATABASE_URL);
+const sql = postgres(requireEnv("DATABASE_URL"));
 
 async function upsertUser({ name, email, password, role }) {
   const hash = await bcrypt.hash(password, 10);
@@ -59,9 +65,9 @@ async function run() {
     await upsertUser(TEST_BUYER);
     await upsertUser(TEST_SELLER);
     console.log("\n✨ Done! Your test accounts are ready.");
-    console.log("   Make sure these same credentials are in your playwright.config.ts or a .env.test file.");
   } catch (err) {
     console.error("❌ Error seeding test users:", err.message);
+    process.exitCode = 1;
   } finally {
     await sql.end();
   }

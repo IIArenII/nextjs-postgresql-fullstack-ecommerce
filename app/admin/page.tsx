@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { isCurrentUserAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -28,9 +28,7 @@ type AdminProduct = {
 };
 
 export default async function AdminPage() {
-  const session = await getSession();
-  
-  if (!session || session.role !== "Admin") {
+  if (!(await isCurrentUserAdmin())) {
     redirect("/");
   }
 
